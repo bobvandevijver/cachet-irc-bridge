@@ -2,15 +2,15 @@
   "type": "project",
   "license": "Apache-2.0",
   "require": {
-    "php": "^8.2",
+    "php": "^8.5",
     "ext-json": "*",
     "ext-pdo": "*",
     "ext-sockets": "*",
     "bobv/irker-utils": "^1.0",
-    "symfony/console": "^6.4",
-    "symfony/dotenv": "^6.4",
-    "symfony/http-client": "^6.4",
-    "symfony/property-access": "^6.4"
+    "symfony/console": "^7.4",
+    "symfony/dotenv": "^7.4",
+    "symfony/http-client": "^7.4",
+    "symfony/property-access": "^7.4"
   },
   "config": {
     "preferred-install": {
@@ -29,7 +29,7 @@
   "extra": {
     "symfony": {
       "allow-contrib": false,
-      "require": "6.4.*"
+      "require": "7.4.*"
     }
   },
   "scripts": {
