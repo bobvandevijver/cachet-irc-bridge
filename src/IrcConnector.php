@@ -21,12 +21,12 @@ readonly class IrcConnector
 
   public function newIncident(Incident $incident): void
   {
-    $this->sendIncident('nieuw', $incident);
+    $this->sendIncident('new', $incident);
   }
 
   public function newSchedule(Schedule $schedule): void
   {
-    $this->sendSchedule('nieuw', $schedule);
+    $this->sendSchedule('new', $schedule);
   }
 
   public function updateComponent(Component $component, ?string $groupName): void
