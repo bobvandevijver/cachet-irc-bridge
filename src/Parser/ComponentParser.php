@@ -26,8 +26,11 @@ class ComponentParser extends AbstractSharedParser
     $apiComponent  = new Component([
         'id'          => $attributes['id'],
         'name'        => $attributes['name'],
-        'status'      => $attributes['status']['value'],
-        'status_name' => $attributes['status']['human'],
+        // Incidents and maintenance affect the latest (effective) status of a
+        // component, which can differ from the baseline status and can change
+        // without the baseline updated_at timestamp changing.
+        'status'      => $attributes['latest_status']['value'],
+        'status_name' => $attributes['latest_status']['human'],
         'link'        => $attributes['link'] ?? NULL,
         'group_id'    => isset($groupData['id']) ? (int) $groupData['id'] : NULL,
         'created_at'  => $attributes['created']['string'] ?? NULL,
@@ -42,9 +45,10 @@ class ComponentParser extends AbstractSharedParser
 
       $this->db->storeComponent($apiComponent);
     } else {
-      if ($dbComponent->getUpdatedAt() == $apiComponent->getUpdatedAt()
-          || $dbComponent->getStatus() === $apiComponent->getStatus()) {
-        // No updates
+      // Compare the effective statuses only; an effective status change can
+      // occur without the updated_at timestamp changing.
+      if ($dbComponent->getStatus() === $apiComponent->getStatus()) {
+        // No status change
         return;
       }
 

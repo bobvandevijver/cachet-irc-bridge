@@ -31,8 +31,10 @@ class ScheduleParser extends AbstractSharedParser
 
       $this->db->storeSchedule($apiSchedule);
     } else {
-      if ($dbSchedule->getUpdatedAt() == $apiSchedule->getUpdatedAt()) {
-        // No updates
+      // The schedule status is calculated from the current time and the
+      // maintenance window, so it can change without updated_at changing.
+      if ($dbSchedule->getStatus() === $apiSchedule->getStatus()) {
+        // No status change
         return;
       }
 
