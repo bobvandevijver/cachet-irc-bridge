@@ -3,30 +3,34 @@
 namespace App\Parser;
 
 use App\Model\Component;
-use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 class ComponentParser extends AbstractSharedParser
 {
-  private array $groupNameCache = [];
-
   protected function getEndpoint(): string
   {
     return $_ENV['API_COMPONENT_ENDPOINT'];
   }
 
-  protected function parseObject(array $apiData): void
+  protected function parseObject(array $resource, array $included): void
   {
-    $apiComponent = new Component($apiData);
-    $dbComponent  = $this->db->getComponent($apiComponent->getId());
+    $attributes    = $resource['attributes'];
+    $groupData     = $resource['relationships']['group']['data'] ?? NULL;
+    $apiComponent  = new Component([
+        'id'          => $attributes['id'],
+        'name'        => $attributes['name'],
+        'status'      => $attributes['status']['value'],
+        'status_name' => $attributes['status']['human'],
+        'link'        => $attributes['link'] ?? NULL,
+        'group_id'    => isset($groupData['id']) ? (int) $groupData['id'] : NULL,
+        'created_at'  => $attributes['created']['string'] ?? NULL,
+        'updated_at'  => $attributes['updated']['string'] ?? NULL,
+    ]);
+    $dbComponent   = $this->db->getComponent($apiComponent->getId());
 
     if (!$dbComponent) {
       $this->console->text(sprintf('New component! [%s] %s',
           $apiComponent->getStatusName(), $apiComponent->getName()));
-      $this->irc->updateComponent($apiComponent, $this->getComponentGroup($apiComponent));
+      $this->irc->updateComponent($apiComponent, $this->getComponentGroup($apiComponent, $included));
 
       $this->db->storeComponent($apiComponent);
     } else {
@@ -38,43 +42,22 @@ class ComponentParser extends AbstractSharedParser
 
       $this->console->text(sprintf('Updated component! [%s] %s',
           $apiComponent->getStatusName(), $apiComponent->getName()));
-      $this->irc->updateComponent($apiComponent, $this->getComponentGroup($apiComponent));
+      $this->irc->updateComponent($apiComponent, $this->getComponentGroup($apiComponent, $included));
 
       $this->db->updateComponent($apiComponent);
     }
   }
 
   /**
-   * @throws TransportExceptionInterface
-   * @throws ServerExceptionInterface
-   * @throws RedirectionExceptionInterface
-   * @throws DecodingExceptionInterface
-   * @throws ClientExceptionInterface
+   * Resolve the component group name from the "included" resources.
+   * The component endpoint should be requested with "?include=group".
    */
-  private function getComponentGroup(Component $component): ?string
+  private function getComponentGroup(Component $component, array $included): ?string
   {
     if (!$groupId = $component->getGroupId()) {
       return NULL;
     }
 
-    if (array_key_exists($groupId, $this->groupNameCache)) {
-      return $this->groupNameCache[$groupId];
-    }
-
-    $this->console->text(sprintf('    Retrieving group information! [%d]', $groupId));
-
-    $response = $this->httpClient->request('GET', $_ENV['FRONTEND_HOST'] . $_ENV['API_COMPONENT_GROUP_ENDPOINT'] . '/' . $groupId);
-    if ($response->getStatusCode() !== 200) {
-      $this->console->error([
-          'HTTP request failed for:',
-          $this->getEndpoint(),
-          'The error message was:',
-          json_encode($response->getInfo()),
-      ]);
-
-      return NULL;
-    }
-
-    return $this->groupNameCache[$groupId] = $this->accessor->getValue($response->toArray(), '[data][name]');
+    return $included['componentGroups:' . $groupId]['attributes']['name'] ?? NULL;
   }
 }

@@ -11,10 +11,18 @@ class ScheduleParser extends AbstractSharedParser
     return $_ENV['API_SCHEDULE_ENDPOINT'];
   }
 
-  protected function parseObject(array $apiData): void
+  protected function parseObject(array $resource, array $included): void
   {
-    $apiSchedule = new Schedule($apiData);
-    $dbSchedule  = $this->db->getSchedule($apiSchedule->getId());
+    $attributes   = $resource['attributes'];
+    $apiSchedule  = new Schedule([
+        'id'           => $attributes['id'],
+        'name'         => $attributes['name'],
+        'status'       => $attributes['status']['value'],
+        'human_status' => $attributes['status']['human'],
+        'created_at'   => $attributes['created']['string'] ?? NULL,
+        'updated_at'   => $attributes['updated']['string'] ?? NULL,
+    ]);
+    $dbSchedule   = $this->db->getSchedule($apiSchedule->getId());
 
     if (!$dbSchedule) {
       $this->console->text(sprintf('New schedule! [%s] %s',

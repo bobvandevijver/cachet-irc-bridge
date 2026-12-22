@@ -26,7 +26,7 @@ class Component extends AbstractSharedModel
     return static::$accessor->getValue($this->data, '[link]');
   }
 
-  public function getGroupId(): int
+  public function getGroupId(): ?int
   {
     return static::$accessor->getValue($this->data, '[group_id]');
   }

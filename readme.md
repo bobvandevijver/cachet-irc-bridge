@@ -1,6 +1,6 @@
 # Cachet IRC bridge
 
-This project is a simple Cachet IRC bridge, which leverages the Cachet API, a local sqlite status database and an external irker service to post updates from cachet to a configured IRC channel.
+This project is a simple Cachet IRC bridge, which leverages the Cachet v3 API, a local sqlite status database and an external irker service to post updates from cachet to a configured IRC channel.
 
 All settings are configured using the environment it is executed under. You can either create a `.env.local` file containing your configuration, or set your environment values before running the command.
 
