@@ -33,28 +33,44 @@ abstract class AbstractSharedParser
   public function __invoke(): int
   {
     $endpoint = $_ENV['FRONTEND_HOST'] . $this->getEndpoint();
+    $page     = 1;
 
-    // Only the most recent results are of interest, so only the first page is fetched.
-    $response = $this->httpClient->request('GET', $endpoint);
-    if ($response->getStatusCode() !== 200) {
-      $this->console->error([
-          'HTTP request failed for:',
-          $endpoint,
-          'The error message was:',
-          json_encode($response->getInfo()),
-      ]);
+    // By default only the first (most recent) page is fetched; parsers that
+    // need all resources can enable pagination.
+    do {
+      $response = $this->httpClient->request('GET', $endpoint,
+          $this->isPaginated() ? ['query' => ['page' => $page]] : []);
+      if ($response->getStatusCode() !== 200) {
+        $this->console->error([
+            'HTTP request failed for:',
+            $endpoint,
+            'The error message was:',
+            json_encode($response->getInfo()),
+        ]);
 
-      return Command::FAILURE;
-    }
+        return Command::FAILURE;
+      }
 
-    $body     = $response->toArray();
-    $included = $this->indexIncluded($body['included'] ?? []);
+      $body     = $response->toArray();
+      $included = $this->indexIncluded($body['included'] ?? []);
 
-    foreach ($body['data'] ?? [] as $resource) {
-      $this->parseObject($resource, $included);
-    }
+      foreach ($body['data'] ?? [] as $resource) {
+        $this->parseObject($resource, $included);
+      }
+
+      ++$page;
+    } while ($this->isPaginated() && !empty($body['links']['next']));
 
     return Command::SUCCESS;
+  }
+
+  /**
+   * Whether all pages of results should be fetched, instead of only the
+   * first (most recent) page.
+   */
+  protected function isPaginated(): bool
+  {
+    return false;
   }
 
   /**

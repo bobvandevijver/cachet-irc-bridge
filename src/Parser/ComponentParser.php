@@ -11,6 +11,14 @@ class ComponentParser extends AbstractSharedParser
     return $_ENV['API_COMPONENT_ENDPOINT'];
   }
 
+  /**
+   * All components are of interest, so all pages are fetched.
+   */
+  protected function isPaginated(): bool
+  {
+    return true;
+  }
+
   protected function parseObject(array $resource, array $included): void
   {
     $attributes    = $resource['attributes'];
