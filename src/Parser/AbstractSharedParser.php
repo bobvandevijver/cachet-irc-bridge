@@ -6,7 +6,6 @@ use App\DbConnector;
 use App\IrcConnector;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface;
@@ -20,8 +19,7 @@ abstract class AbstractSharedParser
       protected SymfonyStyle $console,
       protected DbConnector $db,
       protected IrcConnector $irc,
-      protected HttpClientInterface $httpClient,
-      protected PropertyAccessorInterface $accessor)
+      protected HttpClientInterface $httpClient)
   {
   }
 
@@ -34,26 +32,65 @@ abstract class AbstractSharedParser
    */
   public function __invoke(): int
   {
-    $response = $this->httpClient->request('GET', $_ENV['FRONTEND_HOST'] . $this->getEndpoint());
-    if ($response->getStatusCode() !== 200) {
-      $this->console->error([
-          'HTTP request failed for:',
-          $this->getEndpoint(),
-          'The error message was:',
-          json_encode($response->getInfo()),
-      ]);
+    $endpoint = $_ENV['FRONTEND_HOST'] . $this->getEndpoint();
+    $page     = 1;
 
-      return Command::FAILURE;
-    }
+    // By default only the first (most recent) page is fetched; parsers that
+    // need all resources can enable pagination.
+    do {
+      $response = $this->httpClient->request('GET', $endpoint,
+          $this->isPaginated() ? ['query' => ['page' => $page]] : []);
+      if ($response->getStatusCode() !== 200) {
+        $this->console->error([
+            'HTTP request failed for:',
+            $endpoint,
+            'The error message was:',
+            json_encode($response->getInfo()),
+        ]);
 
-    foreach ($this->accessor->getValue($response->toArray(), '[data]') as $apiData) {
-      $this->parseObject($apiData);
-    }
+        return Command::FAILURE;
+      }
+
+      $body     = $response->toArray();
+      $included = $this->indexIncluded($body['included'] ?? []);
+
+      foreach ($body['data'] ?? [] as $resource) {
+        $this->parseObject($resource, $included);
+      }
+
+      ++$page;
+    } while ($this->isPaginated() && !empty($body['links']['next']));
 
     return Command::SUCCESS;
   }
 
+  /**
+   * Whether all pages of results should be fetched, instead of only the
+   * first (most recent) page.
+   */
+  protected function isPaginated(): bool
+  {
+    return false;
+  }
+
+  /**
+   * Index JSON:API included resources by "<type>:<id>" for easy lookups.
+   */
+  protected function indexIncluded(array $included): array
+  {
+    $index = [];
+    foreach ($included as $resource) {
+      $index[$resource['type'] . ':' . $resource['id']] = $resource;
+    }
+
+    return $index;
+  }
+
   protected abstract function getEndpoint(): string;
 
-  protected abstract function parseObject(array $apiData): void;
+  /**
+   * @param array $resource A JSON:API resource object
+   * @param array $included Related JSON:API resources, indexed by "<type>:<id>"
+   */
+  protected abstract function parseObject(array $resource, array $included): void;
 }

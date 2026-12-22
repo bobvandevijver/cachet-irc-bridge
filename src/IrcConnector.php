@@ -76,8 +76,9 @@ readonly class IrcConnector
   {
     $color = Colorize::COLOR_YELLOW;
     switch ($component->getStatus()) {
-      case 0: // Unknown
-      case 2: // Performance issue
+      case 2: // Performance issues
+      case 5: // Under maintenance
+      case 6: // Unknown
         break;
       case 1: // Operational
         $color = Colorize::COLOR_GREEN;
@@ -97,6 +98,7 @@ readonly class IrcConnector
   {
     $color = Colorize::COLOR_YELLOW;
     switch ($incident->getLatestStatus()) {
+      case 0: // Reported
       case 1: // Investigating
         break;
       case 2: // Identified

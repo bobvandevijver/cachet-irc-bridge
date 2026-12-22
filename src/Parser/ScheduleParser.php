@@ -11,10 +11,18 @@ class ScheduleParser extends AbstractSharedParser
     return $_ENV['API_SCHEDULE_ENDPOINT'];
   }
 
-  protected function parseObject(array $apiData): void
+  protected function parseObject(array $resource, array $included): void
   {
-    $apiSchedule = new Schedule($apiData);
-    $dbSchedule  = $this->db->getSchedule($apiSchedule->getId());
+    $attributes   = $resource['attributes'];
+    $apiSchedule  = new Schedule([
+        'id'           => $attributes['id'],
+        'name'         => $attributes['name'],
+        'status'       => $attributes['status']['value'],
+        'human_status' => $attributes['status']['human'],
+        'created_at'   => $attributes['created']['string'] ?? NULL,
+        'updated_at'   => $attributes['updated']['string'] ?? NULL,
+    ]);
+    $dbSchedule   = $this->db->getSchedule($apiSchedule->getId());
 
     if (!$dbSchedule) {
       $this->console->text(sprintf('New schedule! [%s] %s',
@@ -23,8 +31,10 @@ class ScheduleParser extends AbstractSharedParser
 
       $this->db->storeSchedule($apiSchedule);
     } else {
-      if ($dbSchedule->getUpdatedAt() == $apiSchedule->getUpdatedAt()) {
-        // No updates
+      // The schedule status is calculated from the current time and the
+      // maintenance window, so it can change without updated_at changing.
+      if ($dbSchedule->getStatus() === $apiSchedule->getStatus()) {
+        // No status change
         return;
       }
 
